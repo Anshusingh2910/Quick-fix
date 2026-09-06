@@ -2,7 +2,7 @@ const express = require("express");
 const Validator = require("../middleware/validatorMiddleware");
 const { registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } = require("../validation/validationJoi");
 const { register, login, profile, completeAddress, forgotPassword, verifyOTP, resetPassword, resendOTP, refreshAccessToken, logout } = require("../controller/userController");
-const { auth, upload } = require("../middleware/authmiddleware");
+const { auth, upload } = require("../");
 const { loginLimiter, registerLimiter, forgotPasswordLimiter, verifyOTPLimiter, resendOTPLimiter, resetPasswordLimiter } = require("../middleware/Security")
 
 const app = express.Router();
