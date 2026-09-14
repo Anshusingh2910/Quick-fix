@@ -20,10 +20,15 @@ const userSchema = new mongoose.Schema(
             type: String,
             required: true,
         },
-
         phone: {
             type: String,
             required: true,
+            trim: true,
+        },
+
+        mobileVerified: {
+            type: Boolean,
+            default: false,
         },
         profileImage: {
             public_id: {

@@ -5,7 +5,7 @@ const bcrypt = require("bcrypt");
 const User = require("../model/userModel");
 const Mechanic = require("../model/mechanicModel")
 const emailTemplate = require("../templates/emailTemplates");
-const { sendEmail } = require("../middleware/authmiddleware")
+const { sendEmail, createNotification } = require("../middleware/authmiddleware")
 
 const createBooking = async (req, res, next) => {
     try {
@@ -182,6 +182,16 @@ const createBooking = async (req, res, next) => {
                 }),
             });
         }
+        await createNotification({
+            recipient: user._id,
+            title: "Booking Confirmed",
+            message:
+                "Your roadside assistance booking has been created successfully.",
+            type: "booking",
+            data: {
+                bookingId: booking._id,
+            },
+        });
         return res.status(201).json({
             status: true,
             message: "Booking created successfully.",

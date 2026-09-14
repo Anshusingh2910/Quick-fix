@@ -11,17 +11,15 @@ const vehicleRoutes = require("./routes/vehicleRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const aiRoutes = require("./routes/aiRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const productRoutes = require("./routes/productRoutes");
+const serviceRoutes = require("./routes/serviceRoutes")
 
 const errorMiddleware = require("./middleware/errorMiddleware");
-
 dns.setServers(["1.1.1.1", "8.8.8.8"]);
-
 connectDB();
-
 const app = express();
-
 app.set("trust proxy", 1);
-
 app.use(
     cors({
         origin: [
@@ -43,48 +41,24 @@ app.use(
         credentials: true,
     })
 );
-
-
-// ===============================
-// BODY PARSER
-// ===============================
-
 app.use(express.json());
-
-
-// ===============================
-// HEALTH CHECK
-// ===============================
-
 app.get("/", (req, res) => {
     res.status(200).json({
         success: true,
         message: "QuickFix Backend is running",
     });
 });
-
-// ===============================
-// API ROUTES
-// ===============================
-
 app.use("/user", userRoutes);
 app.use("/mechanic", mechanicRoutes);
 app.use("/vehicle", vehicleRoutes);
 app.use("/booking", bookingRoutes);
 app.use("/admin", adminRoutes);
 app.use("/ai", aiRoutes);
-
-
-// ===============================
-// ERROR HANDLER
-// ===============================
+app.use("/notification", notificationRoutes);
+app.use("/product", productRoutes);
+app.use("/service", serviceRoutes)
 
 app.use(errorMiddleware);
-
-
-// ===============================
-// SERVER
-// ===============================
 
 const PORT = process.env.PORT || 4000;
 

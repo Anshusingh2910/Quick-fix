@@ -5,6 +5,7 @@ const ApiError = require("../utilities/ApiError");
 const { cloudinary } = require("../config/cloudinary");
 const { AccessToken, RefreshToken, verificationToken } = require("../config/token")
 const emailTemplate = require("../templates/emailTemplates");
+const sendSMS = require("../config/sendSMS");
 const { forgotPasswordService, refreshTokenService, verifyOTPService, resendOTPService, resetPasswordService, sendEmail } = require("../middleware/authmiddleware");
 
 const register = async (req, res, next) => {
@@ -165,7 +166,235 @@ const login = async (req, res, next) => {
         next(err);
     }
 };
+const sendLoginOTP = async (req, res, next) => {
+    try {
+        const { phone } = req.body;
 
+        // 1. Phone required
+        if (!phone) {
+            throw new ApiError(
+                400,
+                "Mobile number is required."
+            );
+        }
+
+        // 2. Normalize phone
+        const normalizedPhone = phone.trim();
+
+        // 3. Find user
+        const user = await User.findOne({
+            phone: normalizedPhone,
+            role: "user",
+        });
+
+        if (!user) {
+            throw new ApiError(
+                404,
+                "No user account found with this mobile number."
+            );
+        }
+
+        // 4. Blocked check
+        if (user.isBlocked) {
+            throw new ApiError(
+                403,
+                "Your account has been blocked. Please contact support."
+            );
+        }
+
+        // 5. Active check
+        if (!user.isActive) {
+            throw new ApiError(
+                403,
+                "Your account is inactive. Please contact support."
+            );
+        }
+
+        // 6. Send OTP through 2Factor AUTOGEN2
+        try {
+            const smsResponse = await sendSMS({
+                phone: normalizedPhone,
+            });
+
+            console.log(
+                "✅ 2FACTOR OTP RESPONSE:",
+                smsResponse
+            );
+
+            // 2Factor AUTOGEN2 me OTP "OTP" field me aata hai
+            const otp = smsResponse?.OTP;
+
+            if (!otp || !/^\d{6}$/.test(otp.toString())) {
+                throw new Error(
+                    "Invalid OTP received from 2Factor."
+                );
+            }
+
+            console.log(
+                "📱 2FACTOR GENERATED OTP:",
+                otp
+            );
+
+            // Hash OTP
+            const hashedOTP = await bcrypt.hash(
+                otp.toString(),
+                10
+            );
+
+            // Save OTP + expiry
+            user.otp = hashedOTP;
+
+            user.otpExpire = new Date(
+                Date.now() + 5 * 60 * 1000
+            );
+
+            await user.save();
+
+        } catch (smsError) {
+
+            user.otp = null;
+            user.otpExpire = null;
+
+            await user.save();
+
+            console.error(
+                "❌ LOGIN OTP SMS FAILED:",
+                smsError.message
+            );
+
+            throw new ApiError(
+                503,
+                "Unable to send OTP. Please try again."
+            );
+        }
+        // 9. Success
+        return res.status(200).json({
+            status: true,
+            message: "OTP sent successfully.",
+        });
+
+    } catch (err) {
+        next(err);
+    }
+};
+
+
+const verifyLoginOTP = async (req, res, next) => {
+    try {
+        const { phone, otp } = req.body;
+
+        // 1. Required fields
+        if (!phone || !otp) {
+            throw new ApiError(
+                400,
+                "Mobile number and OTP are required."
+            );
+        }
+
+        // 2. Normalize phone
+        const normalizedPhone = phone.trim();
+
+        // 3. Find user
+        const user = await User.findOne({
+            phone: normalizedPhone,
+            role: "user",
+        });
+
+        if (!user) {
+            throw new ApiError(
+                404,
+                "User not found."
+            );
+        }
+
+        // 4. Blocked check
+        if (user.isBlocked) {
+            throw new ApiError(
+                403,
+                "Your account has been blocked. Please contact support."
+            );
+        }
+
+        // 5. Active check
+        if (!user.isActive) {
+            throw new ApiError(
+                403,
+                "Your account is inactive. Please contact support."
+            );
+        }
+
+        // 6. OTP exists?
+        if (!user.otp || !user.otpExpire) {
+            throw new ApiError(
+                400,
+                "OTP not found. Please request a new OTP."
+            );
+        }
+
+        // 7. OTP expired?
+        if (user.otpExpire < new Date()) {
+
+            user.otp = null;
+            user.otpExpire = null;
+
+            await user.save();
+
+            throw new ApiError(
+                400,
+                "OTP has expired. Please request a new OTP."
+            );
+        }
+
+        // 8. Compare OTP
+        const isOTPValid = await bcrypt.compare(
+            otp.toString(),
+            user.otp
+        );
+
+        if (!isOTPValid) {
+            throw new ApiError(
+                401,
+                "Invalid OTP."
+            );
+        }
+
+        // 9. OTP successful
+        user.otp = null;
+        user.otpExpire = null;
+
+        user.mobileVerified = true;
+        user.isVerified = true;
+
+        // 10. Generate JWT
+        const accessToken = AccessToken(user);
+        const refreshToken = RefreshToken(user);
+
+        user.refreshToken = refreshToken;
+
+        // 11. Save user
+        await user.save();
+
+        // 12. Login success
+        return res.status(200).json({
+            status: true,
+            message: "Login successful.",
+
+            accessToken,
+            refreshToken,
+
+            data: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone,
+                role: user.role,
+            },
+        });
+
+    } catch (err) {
+        next(err);
+    }
+};
 const refreshAccessToken = async (req, res, next) => {
     try {
         const token = req.header("Authorization");
@@ -641,6 +870,8 @@ module.exports = {
     refreshAccessToken,
     profile,
     resendOTP,
+    sendLoginOTP,
+    verifyLoginOTP,
     completeAddress,
     forgotPassword,
     verifyOTP,
