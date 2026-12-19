@@ -19,6 +19,7 @@ const {
     getUserById,
     getAllMechanics,
     getMechanicById,
+    approveMechanic,
 } = require("../controller/adminController");
 
 
@@ -36,3 +37,4 @@ app.get("/mechanics", auth, getAllMechanics);
 app.get("/mechanics/:mechanicId", auth, getMechanicById);
 
 module.exports = app;
+app.put("/mechanics/:mechanicId/approve", auth, approveMechanic);

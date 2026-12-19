@@ -452,6 +452,18 @@ const getMechanicById = async (req, res, next) => {
     }
 };
 
+const approveMechanic = async (req, res, next) => {
+    try {
+        if (req.user?.role !== "admin") throw new ApiError(403, "Only admin can approve mechanics.");
+        const { mechanicId } = req.params;
+        const { isApproved } = req.body;
+        if (typeof isApproved !== "boolean") throw new ApiError(400, "isApproved must be true or false.");
+        const mechanic = await Mechanic.findByIdAndUpdate(mechanicId, { isApproved }, { new: true });
+        if (!mechanic) throw new ApiError(404, "Mechanic not found.");
+        return res.status(200).json({ status: true, message: isApproved ? "Mechanic approved." : "Mechanic suspended.", data: mechanic });
+    } catch (err) { next(err); }
+};
+
 module.exports = {
     register,
     login,
@@ -465,4 +477,5 @@ module.exports = {
     getUserById,
     getAllMechanics,
     getMechanicById,
+    approveMechanic,
 }
