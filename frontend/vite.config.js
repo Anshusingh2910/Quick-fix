@@ -8,5 +8,5 @@ export default defineConfig({
         tailwindcss(),
     ],
 
-    base: "/Quickfix-frontend/",
+    base: "/Quick-fix/",
 });
