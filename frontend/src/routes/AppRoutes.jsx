@@ -88,7 +88,7 @@ function NotFound() {
 
 function AppRoutes() {
     return (
-        <BrowserRouter basename="/Quickfix-frontend">
+        <BrowserRouter basename="/Quick-fix">
             <Routes>
 
                 {/* =================================================
